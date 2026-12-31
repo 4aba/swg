@@ -1,0 +1,15 @@
+services:
+  s-docker:
+    image: ghcr.io/4aba/swg:latest
+    pull_policy: always
+    container_name: S.docker
+    restart: unless-stopped
+    network_mode: host
+    privileged: true
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - ./data:/data
+    environment:
+      - UI_PORT=8080
+      - DATA_DIR=/data

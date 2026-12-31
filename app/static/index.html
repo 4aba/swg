@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>S.docker — WireGuard</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header id="topbar" hidden>
+    <div class="brand">S.docker <span class="brand-sub">WireGuard</span></div>
+    <div class="userbox">
+      <span id="user-label"></span>
+      <button id="logout-btn" class="btn small">Вийти</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="setup-view" class="card narrow" hidden>
+      <h1>Перше налаштування S.docker</h1>
+      <p class="muted">Дані зберігаються в томі <code>/data</code>. Пароль адміністратора змінити пізніше можна в розділі «Сервер».</p>
+      <form id="setup-form" class="form-grid">
+        <label>Логін адміністратора
+          <input name="username" autocomplete="username" value="admin" required maxlength="64">
+        </label>
+        <label>Пароль (мін. 8 символів)
+          <input name="password" type="password" autocomplete="new-password" required minlength="8">
+        </label>
+        <label>Публічна адреса або DDNS
+          <input name="endpoint" placeholder="vpn.example.com або 1.2.3.4" required>
+        </label>
+        <div class="row">
+          <label>UDP-порт
+            <input name="port" type="number" min="1" max="65535" value="51820" required>
+          </label>
+          <label>База VPN (IPv4 /16)
+            <input name="subnet" value="10.20.0.0/16" required>
+          </label>
+        </div>
+        <div class="row">
+          <label>DNS для клієнтів
+            <input name="dns" value="8.8.8.8" required>
+          </label>
+          <label>WAN-інтерфейс
+            <input name="wan_iface" value="auto" required>
+          </label>
+        </div>
+        <p class="muted small">Пул IP: <code>both</code> — .10.0/24, <code>internet</code> — .20.0/24, <code>p2p</code> — .30.0/24 від бази. WAN <code>auto</code> визначає інтерфейс default-маршруту.</p>
+        <div id="setup-error" class="error" hidden></div>
+        <button type="submit" class="btn primary">Створити сервер</button>
+      </form>
+    </section>
+
+    <section id="login-view" class="card narrow" hidden>
+      <h1>Вхід у S.docker</h1>
+      <form id="login-form" class="form-grid">
+        <label>Логін
+          <input name="username" autocomplete="username" required>
+        </label>
+        <label>Пароль
+          <input name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <div id="login-error" class="error" hidden></div>
+        <button type="submit" class="btn primary">Увійти</button>
+      </form>
+    </section>
+
+    <section id="app-view" hidden>
+      <div id="banner" class="banner" hidden></div>
+      <nav class="tabs">
+        <button type="button" class="tab active" data-tab="clients">Клієнти</button>
+        <button type="button" class="tab" data-tab="server">Сервер</button>
+      </nav>
+
+      <section id="tab-clients">
+        <div class="toolbar">
+          <div>
+            <h2>Клієнти</h2>
+            <p class="muted small">IP видається автоматично при створенні. Підмережа залежить від обраних доступів.</p>
+          </div>
+          <button id="new-client-btn" class="btn primary">+ Новий клієнт</button>
+        </div>
+        <div class="table-wrap">
+          <table id="clients-table">
+            <thead>
+              <tr>
+                <th>Клієнт</th>
+                <th>Доступи</th>
+                <th>IP</th>
+                <th>Стан</th>
+                <th>Дії</th>
+              </tr>
+            </thead>
+            <tbody id="clients-body"></tbody>
+          </table>
+        </div>
+        <p id="no-clients" class="muted" hidden>Клієнтів ще немає. Створіть першого.</p>
+      </section>
+
+      <section id="tab-server" hidden>
+        <h2>Сервер</h2>
+        <div class="grid-2">
+          <form id="settings-form" class="card form-grid">
+            <h3>Налаштування підключення</h3>
+            <label>Публічна адреса або DDNS
+              <input name="endpoint" required>
+            </label>
+            <div class="row">
+              <label>UDP-порт
+                <input name="port" type="number" min="1" max="65535" required>
+              </label>
+              <label>DNS для клієнтів
+                <input name="dns" required>
+              </label>
+            </div>
+            <label>WAN-інтерфейс (<code>auto</code> або напр. <code>eth0</code>)
+              <input name="wan_iface" required>
+            </label>
+            <p class="muted small">Зміна адреси/порту/DNS потребує перезавантаження конфігів на клієнтах (у списку з'явиться позначка).</p>
+            <button type="submit" class="btn primary">Зберегти</button>
+          </form>
+
+          <div class="card">
+            <h3>Стан</h3>
+            <div id="status-box"></div>
+            <h3 class="mt">Зміна пароля</h3>
+            <form id="password-form" class="form-grid">
+              <label>Поточний пароль
+                <input name="current" type="password" autocomplete="current-password" required>
+              </label>
+              <label>Новий пароль (мін. 8 символів)
+                <input name="new" type="password" autocomplete="new-password" required minlength="8">
+              </label>
+              <button type="submit" class="btn">Змінити пароль</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div id="modal" class="modal" hidden>
+    <div class="modal-card">
+      <h2 id="client-modal-title">Новий клієнт</h2>
+      <form id="client-form" class="form-grid">
+        <label>Ім'я
+          <input name="name" required maxlength="64" autocomplete="off">
+        </label>
+        <label>Тип
+          <select name="type">
+            <option value="device">Пристрій (Windows / Android)</option>
+            <option value="mikrotik">MikroTik (RouterOS 7)</option>
+          </select>
+        </label>
+        <fieldset class="checks">
+          <legend>Доступи (хоча б один)</legend>
+          <label class="check"><input type="checkbox" name="internet" id="perm-internet"> Інтернет — усе за сервером (інтернет і LAN сервера)</label>
+          <label class="check"><input type="checkbox" name="p2p" id="perm-p2p"> Клієнти — зв'язок із іншими WG-клієнтами (P2P)</label>
+        </fieldset>
+        <p id="profile-hint" class="muted small"></p>
+        <div id="mikrotik-fields" hidden>
+          <label>LAN-підмережі за MikroTik (по одній у рядку)
+            <textarea name="lans" rows="3" placeholder="192.168.88.0/24"></textarea>
+          </label>
+          <p class="muted small">Ці підмережі бачитимуть P2P-клієнти, яким ти їх дозволено. Для MikroTik із LAN потрібен доступ «Клієнти».</p>
+        </div>
+        <div id="p2p-lans-wrap" hidden>
+          <div class="label">Підмережі за MikroTik, доступні цьому клієнту</div>
+          <div id="p2p-lans-list" class="checks"></div>
+          <p class="muted small">Якщо згодом додати нову LAN за MikroTik, клієнту треба буде перезавантажити конфіг.</p>
+        </div>
+        <p id="edit-ip-hint" class="muted small" hidden></p>
+        <div id="client-error" class="error" hidden></div>
+        <div class="modal-actions">
+          <button type="button" id="client-cancel" class="btn">Скасувати</button>
+          <button type="submit" class="btn primary">Зберегти</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="qr-modal" class="modal" hidden>
+    <div class="modal-card qr-card">
+      <h2 id="qr-title">QR-код</h2>
+      <div id="qr-box" class="qr-box"></div>
+      <p class="muted small">Відскануйте у застосунку WireGuard для Android. Для Windows завантажте <code>.conf</code>.</p>
+      <div class="modal-actions">
+        <button type="button" id="qr-close" class="btn">Закрити</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
